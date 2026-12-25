@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catatan Pengeluaran Keluarga</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-16">
+
+  <!-- Header -->
+  <header class="bg-emerald-600 text-white shadow-sm sticky top-0 z-10">
+    <div class="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Catatan Pengeluaran</h1>
+        <p class="text-xs text-emerald-100">Sinkronisasi real-time keluarga</p>
+      </div>
+      <div id="statusBadge" class="text-xs px-2.5 py-1 rounded-full bg-emerald-700 text-emerald-100 font-medium">
+        Menghubungkan...
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 mt-5 space-y-5">
+
+    <!-- Banner peringatan jika Firebase belum diisi -->
+    <div id="configWarning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-sm">
+      <p class="font-semibold mb-1">Database belum dikonfigurasi</p>
+      <p>Silakan buka file <code>index.html</code> dengan teks editor, lalu ganti bagian <code>firebaseConfig</code> dengan kredensial dari Firebase Console milikmu.</p>
+    </div>
+
+    <!-- Ringkasan -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Hari Ini</p>
+        <p id="totalToday" class="text-lg font-bold text-slate-800 mt-1">Rp 0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Bulan Ini</p>
+        <p id="totalMonth" class="text-lg font-bold text-emerald-600 mt-1">Rp 0</p>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100 col-span-2 sm:col-span-1">
+        <p class="text-xs text-slate-500 font-medium">Total Transaksi</p>
+        <p id="totalCount" class="text-lg font-bold text-slate-800 mt-1">0</p>
+      </div>
+    </section>
+
+    <!-- Form Input -->
+    <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+      <h2 class="text-sm font-semibold text-slate-700 mb-4">Tambah Pengeluaran Baru</h2>
+      <form id="expenseForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nominal (Rp)</label>
+            <input type="number" id="amount" required min="1" placeholder="Contoh: 50000"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="date" required
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Kategori</label>
+            <select id="category" required
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm bg-white">
+              <option value="Makan & Minum">Makan & Minum</option>
+              <option value="Belanja Bulanan">Belanja Bulanan</option>
+              <option value="Transportasi & BBM">Transportasi & BBM</option>
+              <option value="Tagihan & Utilitas">Tagihan & Utilitas</option>
+              <option value="Kesehatan">Kesehatan</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Siapa yang mencatat?</label>
+            <input type="text" id="member" required placeholder="Contoh: Suami / Istri" list="memberList"
+              class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+            <datalist id="memberList">
+              <option value="Suami">
+              <option value="Istri">
+              <option value="Ayah">
+              <option value="Ibu">
+            </datalist>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Keterangan (opsional)</label>
+          <input type="text" id="note" placeholder="Contoh: Beli beras 5kg di pasar"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500 text-sm" />
+        </div>
+
+        <button type="submit" id="submitBtn"
+          class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition text-sm shadow-sm">
+          Simpan Pengeluaran
+        </button>
+      </form>
+    </section>
+
+    <!-- Filter & Riwayat -->
+    <section class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <h2 class="text-sm font-semibold text-slate-700">Riwayat Pengeluaran</h2>
+        <div class="flex gap-2">
+          <input type="month" id="filterMonth"
+            class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <input type="text" id="searchInput" placeholder="Cari catatan..."
+            class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs w-36 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+      </div>
+
+      <div id="expenseList" class="divide-y divide-slate-100">
+        <p class="text-center text-sm text-slate-400 py-8">Memuat data...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Firebase SDK (Modular v10 via CDN) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, onSnapshot, deleteDoc, doc, query, orderBy, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =====================================================================
+    // GANTI BAGIAN INI DENGAN firebaseConfig DARI FIREBASE CONSOLE MILIKMU
+    // =====================================================================
+    const firebaseConfig = {
+      apiKey: "GANTI_DENGAN_API_KEY",
+      authDomain: "GANTI_DENGAN_AUTH_DOMAIN",
+      projectId: "GANTI_DENGAN_PROJECT_ID",
+      storageBucket: "GANTI_DENGAN_STORAGE_BUCKET",
+      messagingSenderId: "GANTI_DENGAN_MESSAGING_SENDER_ID",
+      appId: "GANTI_DENGAN_APP_ID"
+    };
+    // =====================================================================
+
+    const statusBadge = document.getElementById('statusBadge');
+    const configWarning = document.getElementById('configWarning');
+    const form = document.getElementById('expenseForm');
+    const dateInput = document.getElementById('date');
+    const filterMonth = document.getElementById('filterMonth');
+    const searchInput = document.getElementById('searchInput');
+    const expenseList = document.getElementById('expenseList');
+    const totalTodayEl = document.getElementById('totalToday');
+    const totalMonthEl = document.getElementById('totalMonth');
+    const totalCountEl = document.getElementById('totalCount');
+
+    // Set default tanggal hari ini & filter bulan ini
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    const currentMonthStr = todayStr.slice(0, 7);
+    dateInput.value = todayStr;
+    filterMonth.value = currentMonthStr;
+
+    const formatRupiah = (num) => new Intl.NumberFormat('id-ID', {
+      style: 'currency', currency: 'IDR', minimumFractionDigits: 0
+    }).format(num);
+
+    // Cek apakah konfigurasi masih placeholder
+    if (firebaseConfig.apiKey.includes("GANTI_DENGAN")) {
+      configWarning.classList.remove('hidden');
+      statusBadge.textContent = "Belum Terhubung";
+      statusBadge.className = "text-xs px-2.5 py-1 rounded-full bg-amber-500 text-white font-medium";
+      expenseList.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">Konfigurasi Firebase terlebih dahulu untuk mulai mencatat.</p>`;
+    } else {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const colRef = collection(db, "expenses");
+
+      let allExpenses = [];
+
+      // Simpan data baru
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        btn.textContent = "Menyimpan...";
+
+        try {
+          await addDoc(colRef, {
+            amount: Number(document.getElementById('amount').value),
+            date: dateInput.value,
+            category: document.getElementById('category').value,
+            member: document.getElementById('member').value.trim(),
+            note: document.getElementById('note').value.trim(),
+            createdAt: serverTimestamp()
+          });
+          document.getElementById('amount').value = '';
+          document.getElementById('note').value = '';
+        } catch (err) {
+          alert("Gagal menyimpan: " + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Simpan Pengeluaran";
+        }
+      });
+
+      // Hapus data
+      window.deleteExpense = async (id) => {
+        if (!confirm("Hapus catatan pengeluaran ini?")) return;
+        try {
+          await deleteDoc(doc(db, "expenses", id));
+        } catch (err) {
+          alert("Gagal menghapus: " + err.message);
+        }
+      };
+
+      // Render daftar & hitung ringkasan
+      function render() {
+        const selectedMonth = filterMonth.value;
+        const keyword = searchInput.value.toLowerCase().trim();
+
+        const filtered = allExpenses.filter(item => {
+          const matchMonth = !selectedMonth || (item.date && item.date.startsWith(selectedMonth));
+          const matchSearch = !keyword ||
+            (item.note && item.note.toLowerCase().includes(keyword)) ||
+            (item.category && item.category.toLowerCase().includes(keyword)) ||
+            (item.member && item.member.toLowerCase().includes(keyword));
+          return matchMonth && matchSearch;
+        });
+
+        // Hitung ringkasan
+        const sumToday = allExpenses
+          .filter(i => i.date === todayStr)
+          .reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+        const sumMonth = allExpenses
+          .filter(i => i.date && i.date.startsWith(selectedMonth))
+          .reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+
+        totalTodayEl.textContent = formatRupiah(sumToday);
+        totalMonthEl.textContent = formatRupiah(sumMonth);
+        totalCountEl.textContent = filtered.length;
+
+        if (filtered.length === 0) {
+          expenseList.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">Belum ada catatan untuk filter ini.</p>`;
+          return;
+        }
+
+        expenseList.innerHTML = filtered.map(item => `
+          <div class="py-3 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-semibold text-slate-800">${item.category}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${item.member}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">${item.note || 'Tanpa keterangan'}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${item.date}</p>
+            </div>
+            <div class="text-right shrink-0 flex flex-col items-end">
+              <p class="text-sm font-bold text-slate-800">${formatRupiah(item.amount)}</p>
+              <button onclick="window.deleteExpense('${item.id}')"
+                class="text-[11px] text-rose-500 hover:text-rose-700 mt-1 font-medium">
+                Hapus
+              </button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Listen perubahan data real-time
+      const q = query(colRef, orderBy("date", "desc"));
+      onSnapshot(q, (snapshot) => {
+        statusBadge.textContent = "Terhubung";
+        statusBadge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-800 text-emerald-100 font-medium";
+        allExpenses = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+      }, (err) => {
+        statusBadge.textContent = "Error Koneksi";
+        statusBadge.className = "text-xs px-2.5 py-1 rounded-full bg-rose-500 text-white font-medium";
+        expenseList.innerHTML = `<p class="text-center text-sm text-rose-500 py-8">Gagal memuat data: ${err.message}</p>`;
+      });
+
+      filterMonth.addEventListener('change', render);
+      searchInput.addEventListener('input', render);
+    }
+  </script>
+</body>
+</html>
